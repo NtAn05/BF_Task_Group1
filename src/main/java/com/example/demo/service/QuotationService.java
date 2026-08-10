@@ -203,8 +203,8 @@ public class QuotationService {
             appointmentRepository.save(booking);
         }
         
-        // Bắn SSE Alert cho Admin
-        sseEmitterService.sendEventToAll("QUOTE_APPROVED", "Khách hàng " + quotation.getClient().getFullName() + " vừa phê duyệt báo giá " + quotation.getQuoteCode());
+        // Broadcast SSE Alert to Admin
+        sseEmitterService.sendEventToAll("QUOTE_APPROVED", "Client " + quotation.getClient().getFullName() + " approved quotation " + quotation.getQuoteCode());
         
         // Tạo thông báo trong Web Account của khách hàng
         Notification userNotification = new Notification();

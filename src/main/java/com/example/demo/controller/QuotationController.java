@@ -33,7 +33,7 @@ public class QuotationController {
     public ResponseEntity<?> getMyQuotations() {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
         if (auth == null || !auth.isAuthenticated() || auth instanceof AnonymousAuthenticationToken) {
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("message", "Vui lòng đăng nhập"));
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("message", "Please log in"));
         }
         try {
             return ResponseEntity.ok(quotationService.getQuotationsForClient(auth.getName()));

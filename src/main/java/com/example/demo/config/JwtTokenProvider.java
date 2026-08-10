@@ -84,8 +84,7 @@ public class JwtTokenProvider {
             Jwts.parserBuilder().setSigningKey(jwtSecretKey).build().parseClaimsJws(authToken);
             return true; // Token hợp lệ
         } catch (JwtException | IllegalArgumentException ex) {
-            // Bắt các lỗi: Hết hạn (ExpiredJwtException), Sai chữ ký (SignatureException), Sai định dạng (MalformedJwtException)
-            System.err.println("Lỗi xác thực Token JWT: " + ex.getMessage());
+            System.err.println("JWT Token validation error: " + ex.getMessage());
         }
         return false; // Token không hợp lệ
     }

@@ -1120,10 +1120,10 @@
       const paidBudget = milestones.filter(m => m.paid).reduce((sum, m) => sum + (m.price || 0), 0);
 
       const budgetBadge = `<div style="margin-top:6px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:12px;font-weight:700;">
-        <span style="background:rgba(37,99,235,0.08);color:#1d4ed8;padding:4px 12px;border-radius:14px;border:1px solid rgba(37,99,235,0.25);" title="Giá dự án cố định từ báo giá email">Total Budget: $${totalBudget.toLocaleString('en-US', {minimumFractionDigits: 2})}</span>
-        <span style="background:rgba(245,158,11,0.08);color:#d97706;padding:4px 12px;border-radius:14px;border:1px solid rgba(245,158,11,0.25);" title="Tổng tiền các milestone đã tạo">Allocated: $${allocatedBudget.toLocaleString('en-US', {minimumFractionDigits: 2})}</span>
-        <span style="background:rgba(99,102,241,0.08);color:#4f46e5;padding:4px 12px;border-radius:14px;border:1px solid rgba(99,102,241,0.25);" title="Ngân sách còn lại chưa phân bổ">Remaining: $${remainingBudget.toLocaleString('en-US', {minimumFractionDigits: 2})}</span>
-        <span style="background:rgba(16,185,129,0.08);color:#047857;padding:4px 12px;border-radius:14px;border:1px solid rgba(16,185,129,0.25);" title="Số tiền đã thanh toán">Paid: $${paidBudget.toLocaleString('en-US', {minimumFractionDigits: 2})}</span>
+        <span style="background:rgba(37,99,235,0.08);color:#1d4ed8;padding:4px 12px;border-radius:14px;border:1px solid rgba(37,99,235,0.25);" title="Fixed project budget from quotation email">Total Budget: $${totalBudget.toLocaleString('en-US', {minimumFractionDigits: 2})}</span>
+        <span style="background:rgba(245,158,11,0.08);color:#d97706;padding:4px 12px;border-radius:14px;border:1px solid rgba(245,158,11,0.25);" title="Sum of prices for all created milestones">Allocated: $${allocatedBudget.toLocaleString('en-US', {minimumFractionDigits: 2})}</span>
+        <span style="background:rgba(99,102,241,0.08);color:#4f46e5;padding:4px 12px;border-radius:14px;border:1px solid rgba(99,102,241,0.25);" title="Remaining unallocated project budget">Remaining: $${remainingBudget.toLocaleString('en-US', {minimumFractionDigits: 2})}</span>
+        <span style="background:rgba(16,185,129,0.08);color:#047857;padding:4px 12px;border-radius:14px;border:1px solid rgba(16,185,129,0.25);" title="Total milestone amount paid">Paid: $${paidBudget.toLocaleString('en-US', {minimumFractionDigits: 2})}</span>
       </div>`;
 
       const titleEl = document.getElementById('panelTitle');

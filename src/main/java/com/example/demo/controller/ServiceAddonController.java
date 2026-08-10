@@ -31,9 +31,9 @@ public class ServiceAddonController {
     @PostMapping("/service-addons")
     public ResponseEntity<?> createAddon(@RequestBody Map<String, Object> body) {
         Map<String, Object> error = new HashMap<>();
-        if (body.get("serviceId") == null) { error.put("message", "Thiếu serviceId"); return ResponseEntity.badRequest().body(error); }
+        if (body.get("serviceId") == null) { error.put("message", "Missing serviceId"); return ResponseEntity.badRequest().body(error); }
         if (body.get("addonName") == null || body.get("addonName").toString().isBlank()) {
-            error.put("message", "Vui lòng nhập tên add-on");
+            error.put("message", "Please enter add-on name");
             return ResponseEntity.badRequest().body(error);
         }
 

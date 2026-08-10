@@ -4143,12 +4143,12 @@ async function submitBookingUpdateEmail() {
       headers: adminHeaders(),
       body: JSON.stringify({ message })
     });
-    if (!response.ok) throw new Error("Không thể gửi email");
-    showToast("Đã gửi email cập nhật cho khách hàng!", "success");
+    if (!response.ok) throw new Error("Failed to send email.");
+    showToast("Update email sent to client successfully!", "success");
     closeBookingEmailModal();
   } catch (err) {
     console.error(err);
-    showToast("Gửi email thất bại: " + err.message, "error");
+    showToast("Email sending failed: " + err.message, "error");
   }
 }
 
@@ -7678,13 +7678,13 @@ window.clearChatbotHistory = clearChatbotHistory;
 function openQuoteModal(bookingId) {
   const booking = _cache.bookings[bookingId];
   if (!booking) {
-    showToast("Không tìm thấy dữ liệu đặt lịch", "error");
+    showToast("Booking data not found.", "error");
     return;
   }
-  const service = _cache.services[booking.serviceId] || { title: "Dịch vụ" };
+  const service = _cache.services[booking.serviceId] || { title: "Service Package" };
 
   document.getElementById("quoteBookingId").value = booking.id;
-  document.getElementById("quoteTitle").value = "Gói " + service.title;
+  document.getElementById("quoteTitle").value = service.title + " Package";
   document.getElementById("quoteSubtotal").value = Number(booking.totalPrice || booking.basePrice || 0).toFixed(2);
   document.getElementById("quoteItemName").value = service.title;
   document.getElementById("quoteDiscount").value = "0";
@@ -7716,7 +7716,7 @@ async function submitQuote() {
   const title = document.getElementById("quoteTitle").value;
   const bookingId = document.getElementById("quoteBookingId").value;
   if (!title) {
-    showToast("Vui lòng nhập tiêu đề báo giá", "error");
+    showToast("Please enter a quotation title.", "error");
     return;
   }
 
@@ -7742,7 +7742,7 @@ async function submitQuote() {
     items: [
       {
         itemName: itemName,
-        description: "Gói dịch vụ chính theo thông tin đặt lịch",
+        description: "Main service package based on booking details",
         quantity: 1,
         unitPrice: subtotal,
         subtotal: subtotal
@@ -7752,7 +7752,7 @@ async function submitQuote() {
 
   const btn = document.querySelector("#quote-modal-overlay .btn-save");
   const originalText = btn.innerText;
-  btn.innerText = "Đang xử lý...";
+  btn.innerText = "Processing...";
   btn.disabled = true;
 
   try {
@@ -7766,24 +7766,24 @@ async function submitQuote() {
       body: JSON.stringify(requestPayload)
     });
 
-    if (!createRes.ok) throw new Error("Không thể tạo báo giá");
+    if (!createRes.ok) throw new Error("Failed to create quotation.");
     const createdQuote = await createRes.json();
 
     // 2. Send email
-    btn.innerText = "Đang gửi Email...";
+    btn.innerText = "Sending Email...";
     const emailRes = await fetch(`/api/quotations/${createdQuote.id}/send-email`, {
       method: "POST",
       headers: adminHeaders()
     });
 
-    if (!emailRes.ok) throw new Error("Không thể gửi email báo giá");
+    if (!emailRes.ok) throw new Error("Failed to send quotation email.");
 
-    showToast("Đã tạo và gửi báo giá thành công tới khách hàng!", "success");
+    showToast("Quotation created and sent successfully to client!", "success");
     closeQuoteModal();
     fetchAdminBookings();
   } catch (err) {
     console.error("Quote error:", err);
-    showToast(err.message || "Đã xảy ra lỗi", "error");
+    showToast(err.message || "An error occurred.", "error");
   } finally {
     btn.innerText = originalText;
     btn.disabled = false;

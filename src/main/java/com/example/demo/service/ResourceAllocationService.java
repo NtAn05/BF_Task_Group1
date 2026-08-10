@@ -256,9 +256,9 @@ public class ResourceAllocationService {
         WorkloadCapacityCalculator.findConflict(overlapping, startDate, endDate, percentage)
                 .ifPresent(conflict -> {
                     throw new IllegalArgumentException(
-                            "Vượt quá giới hạn công việc: Nhân sự " + staff.getFullName() + " sẽ chạm mốc "
-                                    + conflict.workloadPercentage() + "% vào ngày " + conflict.date()
-                                    + ". Khối lượng công việc tối đa cho phép là 100%.");
+                            "Workload limit exceeded: Staff member " + staff.getFullName() + " reaches "
+                                    + conflict.workloadPercentage() + "% on " + conflict.date()
+                                    + ". Maximum allowed workload is 100%.");
                 });
     }
 
