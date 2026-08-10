@@ -34,6 +34,9 @@ public class Project {
     @Column(name = "deposit_amount")
     private Double depositAmount = 0.0;
 
+    @Column(name = "total_budget")
+    private Double totalBudget = 0.0;
+
     @Column(name = "deposit_paid")
     private Boolean depositPaid = false;
 

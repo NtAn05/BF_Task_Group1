@@ -270,6 +270,13 @@ public class QuotationService {
             depositAmount = quotation.getTotalAmount() * quotation.getDepositPercentage() / 100.0;
         }
 
+        Double totalBudget = quotation.getTotalAmount() != null ? quotation.getTotalAmount() : 0.0;
+        if (projectData != null && projectData.get("totalBudget") != null) {
+            try {
+                totalBudget = Double.parseDouble(projectData.get("totalBudget").toString());
+            } catch (Exception ignored) {}
+        }
+
         if (title != null && title.length() > 255) title = title.substring(0, 255);
         if (category != null && category.length() > 100) category = category.substring(0, 100);
 
@@ -280,6 +287,7 @@ public class QuotationService {
         if (imageUrl != null && !imageUrl.isBlank()) project.setImageUrl(imageUrl);
         if (technologies != null) project.setTechnologies(technologies);
         project.setDepositAmount(depositAmount);
+        project.setTotalBudget(totalBudget);
         if (project.getDepositPaid() == null) {
             project.setDepositPaid(false);
         }

@@ -132,8 +132,19 @@ public class MilestoneService {
         if (request.getDueDate() == null) {
             throw new IllegalArgumentException("Due date is required.");
         }
-        if (request.getDueDate().isBefore(java.time.LocalDate.now())) {
-            throw new IllegalArgumentException("Due date cannot be in the past.");
+        double newPrice = request.getPrice() != null ? request.getPrice() : 0.0;
+        double totalBudget = project.getTotalBudget() != null ? project.getTotalBudget() : 0.0;
+        double currentAllocated = milestoneRepository.findByProjectIdOrderByCreatedAtAsc(projectId)
+                .stream()
+                .mapToDouble(m -> m.getPrice() != null ? m.getPrice() : 0.0)
+                .sum();
+        double remainingBudget = totalBudget - currentAllocated;
+
+        if (newPrice > remainingBudget + 0.01) {
+            throw new IllegalArgumentException(String.format(
+                "Milestone price ($%.2f) cannot exceed the remaining project budget ($%.2f). Total Budget: $%.2f, already allocated: $%.2f.",
+                newPrice, Math.max(0, remainingBudget), totalBudget, currentAllocated
+            ));
         }
 
         ProjectMilestone milestone = new ProjectMilestone();
@@ -143,7 +154,7 @@ public class MilestoneService {
         milestone.setStatus(request.getStatus());
         milestone.setProgressPercentage(request.getProgressPercentage());
         milestone.setDueDate(request.getDueDate());
-        milestone.setPrice(request.getPrice() != null ? request.getPrice() : 1500.0);
+        milestone.setPrice(newPrice);
 
         ProjectMilestone saved = milestoneRepository.save(milestone);
 
@@ -225,7 +236,7 @@ public class MilestoneService {
         boolean isCurrentlyDelayed = milestone.getStatus() == MilestoneStatus.DELAYED;
         boolean isNewStatusDelayed = request.getStatus() == MilestoneStatus.DELAYED;
         if ((isCurrentlyDelayed || isNewStatusDelayed) && !request.getProgressPercentage().equals(milestone.getProgressPercentage())) {
-            throw new IllegalArgumentException("Không thể chỉnh sửa tiến độ (%) khi milestone ở trạng thái DELAYED.");
+            throw new IllegalArgumentException("Cannot modify progress percentage (%) when milestone status is DELAYED.");
         }
 
         // ── Field-level change detection ─────────────────────────────────────

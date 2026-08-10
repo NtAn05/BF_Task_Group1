@@ -18,6 +18,7 @@ public class ProjectResponse {
     private String clientName;
     private String clientEmail;
     private Double depositAmount;
+    private Double totalBudget;
     private Boolean depositPaid;
 
     public ProjectResponse(Long id, String title, String description, String category, String imageUrl, String technologies) {
@@ -39,6 +40,21 @@ public class ProjectResponse {
         this.clientId = clientId;
         this.clientName = clientName;
         this.clientEmail = clientEmail;
+    }
+
+    public ProjectResponse(Long id, String title, String description, String category, String imageUrl, String technologies, Long clientId, String clientName, String clientEmail, Double depositAmount, Boolean depositPaid, Double totalBudget) {
+        this.id = id;
+        this.title = title;
+        this.description = description;
+        this.category = category;
+        this.imageUrl = imageUrl;
+        this.technologies = technologies;
+        this.clientId = clientId;
+        this.clientName = clientName;
+        this.clientEmail = clientEmail;
+        this.depositAmount = depositAmount;
+        this.depositPaid = depositPaid;
+        this.totalBudget = totalBudget;
     }
 }
 

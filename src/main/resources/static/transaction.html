@@ -690,7 +690,7 @@
           
           const progressVal = ph.progressPercentage || 0;
           const statusClass = ph.status.toLowerCase();
-          const usdPrice = ph.price || 1500.0;
+          const usdPrice = ph.price != null ? ph.price : 0.0;
           const vndPrice = (usdPrice * 25000).toLocaleString('vi-VN') + ' VND';
 
           let actionContent = '';

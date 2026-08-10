@@ -171,6 +171,9 @@ public class MyProjectsController {
                 m.put("category", link.getProject().getCategory());
                 m.put("imageUrl", link.getProject().getImageUrl());
                 m.put("technologies", link.getProject().getTechnologies());
+                m.put("depositAmount", link.getProject().getDepositAmount());
+                m.put("depositPaid", link.getProject().getDepositPaid());
+                m.put("totalBudget", link.getProject().getTotalBudget());
                 m.put("createdAt", link.getProject().getCreatedAt());
             }
             m.put("hiredAt", link.getHiredAt());
@@ -200,6 +203,9 @@ public class MyProjectsController {
                 m.put("category", a.getProject().getCategory());
                 m.put("imageUrl", a.getProject().getImageUrl());
                 m.put("technologies", a.getProject().getTechnologies());
+                m.put("depositAmount", a.getProject().getDepositAmount());
+                m.put("depositPaid", a.getProject().getDepositPaid());
+                m.put("totalBudget", a.getProject().getTotalBudget());
                 m.put("createdAt", a.getProject().getCreatedAt());
             }
             if (a.getProjectRole() != null) {

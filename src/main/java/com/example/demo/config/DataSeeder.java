@@ -255,6 +255,16 @@ public class DataSeeder implements CommandLineRunner {
         saveProjectClientIfMissing(proj14, user3);
         saveProjectClientIfMissing(proj15, user4);
 
+        // Ensure all existing database projects have a total budget initialized
+        for (Project p : projectRepository.findAll()) {
+            if (p.getTotalBudget() == null || p.getTotalBudget() == 0.0) {
+                double mSum = projectMilestoneRepository.findByProjectIdOrderByCreatedAtAsc(p.getId())
+                        .stream().mapToDouble(m -> m.getPrice() != null ? m.getPrice() : 0.0).sum();
+                p.setTotalBudget(Math.max(10000.0, mSum + 5000.0));
+                projectRepository.save(p);
+            }
+        }
+
         // ── 7. Project Milestones (30+ Milestones across projects) ─────────────
         if (projectMilestoneRepository.count() < 10) {
             ProjectMilestone m1  = saveMilestone(proj1,  "Phase 1: High-Fidelity Figma Designs", "Drafting interactive layouts and responsive styling for desktop and mobile views.", MilestoneStatus.COMPLETED, 100, LocalDate.now().minusDays(10));
@@ -460,6 +470,13 @@ public class DataSeeder implements CommandLineRunner {
         return projectRepository.findAll().stream()
                 .filter(p -> title.equalsIgnoreCase(p.getTitle()))
                 .findFirst()
+                .map(p -> {
+                    if (p.getTotalBudget() == null || p.getTotalBudget() == 0.0) {
+                        p.setTotalBudget(8000.0 + (double) (Math.abs(title.hashCode()) % 10) * 1000.0);
+                        projectRepository.save(p);
+                    }
+                    return p;
+                })
                 .orElseGet(() -> {
                     Project p = new Project();
                     p.setTitle(title);
@@ -467,6 +484,7 @@ public class DataSeeder implements CommandLineRunner {
                     p.setCategory(category);
                     p.setTechnologies(technologies);
                     p.setImageUrl(imageUrl);
+                    p.setTotalBudget(8000.0 + (double) (Math.abs(title.hashCode()) % 10) * 1000.0);
                     return projectRepository.save(p);
                 });
     }

@@ -67,6 +67,7 @@ public class ProjectController {
                     });
                     resp.setDepositAmount(p.getDepositAmount());
                     resp.setDepositPaid(p.getDepositPaid());
+                    resp.setTotalBudget(p.getTotalBudget());
                     return resp;
                 })
                 .collect(Collectors.toList());
@@ -89,6 +90,7 @@ public class ProjectController {
         });
         resp.setDepositAmount(p.getDepositAmount());
         resp.setDepositPaid(p.getDepositPaid());
+        resp.setTotalBudget(p.getTotalBudget());
         return ResponseEntity.ok(resp);
     }
 
@@ -121,6 +123,8 @@ public class ProjectController {
         
         Double depositAmount = parseDouble(body.get("depositAmount"));
         project.setDepositAmount(depositAmount != null ? depositAmount : 0.0);
+        Double totalBudget = parseDouble(body.get("totalBudget"));
+        project.setTotalBudget(totalBudget != null ? totalBudget : 0.0);
         project.setDepositPaid(false);
 
         Project saved;
@@ -154,7 +158,7 @@ public class ProjectController {
 
         ProjectResponse resp = new ProjectResponse(saved.getId(), saved.getTitle(), saved.getDescription(),
                 saved.getCategory(), saved.getImageUrl(), saved.getTechnologies(), clientId, clientName, clientEmail,
-                saved.getDepositAmount(), saved.getDepositPaid());
+                saved.getDepositAmount(), saved.getDepositPaid(), saved.getTotalBudget());
         return ResponseEntity.status(HttpStatus.CREATED).body(resp);
     }
 
@@ -189,6 +193,9 @@ public class ProjectController {
         }
         if (body.containsKey("depositAmount")) {
             project.setDepositAmount(parseDouble(body.get("depositAmount")));
+        }
+        if (body.containsKey("totalBudget")) {
+            project.setTotalBudget(parseDouble(body.get("totalBudget")));
         }
         if (body.containsKey("depositPaid")) {
             project.setDepositPaid(Boolean.valueOf(body.get("depositPaid").toString()));
@@ -244,7 +251,7 @@ public class ProjectController {
 
         ProjectResponse resp = new ProjectResponse(saved.getId(), saved.getTitle(), saved.getDescription(),
                 saved.getCategory(), saved.getImageUrl(), saved.getTechnologies(), clientId, clientName, clientEmail,
-                saved.getDepositAmount(), saved.getDepositPaid());
+                saved.getDepositAmount(), saved.getDepositPaid(), saved.getTotalBudget());
         return ResponseEntity.ok(resp);
     }
 

@@ -56,7 +56,7 @@ public class ProjectMilestone {
     private LocalDate dueDate;
 
     @Column(name = "price")
-    private Double price = 1500.0;
+    private Double price = 0.0;
 
     @Column(name = "paid")
     private Boolean paid = false;

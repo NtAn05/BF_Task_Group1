@@ -931,6 +931,9 @@ function updateNavbarAuth() {
       if (isVisible) {
         menu.classList.remove("show");
       } else {
+        // Close notification dropdown if open
+        const notifDropdown = document.getElementById("notification-dropdown");
+        if (notifDropdown) { notifDropdown.style.display = "none"; notifDropdown.dataset.open = "false"; }
         // Hide other dropdowns if any
         document.querySelectorAll(".user-dropdown-menu").forEach(m => m.classList.remove("show"));
         menu.classList.add("show");
@@ -1558,7 +1561,7 @@ let _crudState = { type: null, item: null, convertingQuoteId: null };
 let _deleteState = { type: null, id: null };
 
 // Cache for loaded data (used to pass objects to modal)
-const _cache = { users: {}, members: {}, projects: {}, services: {}, bookings: {}, quotations: {} };
+const _cache = { users: {}, members: {}, projects: {}, services: {}, bookings: {}, quotations: {}, allUsersFetched: false };
 
 async function openCrudModal(type, id) {
   if (type === "project") {
@@ -1737,7 +1740,8 @@ function buildCrudForm(type, item) {
     ${fld("cf-title", "Project Title *", "text", v.title, 'placeholder="Enter project title" required')}
     ${fld("cf-category", "Category *", "text", v.category, 'placeholder="e.g. Web Development" required')}
     ${sel("cf-clientId", "Link User (Client) *", clientOpts, selectedClientId)}
-    ${fld("cf-depositAmount", "Deposit Amount ($) *", "number", v.depositAmount || 0, 'placeholder="Enter deposit amount" min="0" step="0.01" required')}
+    ${fld("cf-totalBudget", "Total Project Budget ($) *", "number", v.totalBudget != null ? v.totalBudget : "", 'step="0.01" min="0" placeholder="e.g. 10000.00" required')}
+    ${fld("cf-depositAmount", "1st Deposit Amount ($)", "number", v.depositAmount != null ? v.depositAmount : "", 'step="0.01" min="0" placeholder="e.g. 2000.00"')}
     <div class="form-group">
       <label for="cf-imageFile">Cover Image *</label>
       <input type="file" id="cf-imageFile" accept="image/*" style="width:100%; padding:0.5rem; border:1px dashed var(--border-color); border-radius:var(--radius-sm); background:var(--bg-light); cursor:pointer;">
@@ -1937,6 +1941,20 @@ async function confirmDelete() {
 // =============================================
 //  Admin – Table Renderers
 // =============================================
+
+// Fetch ALL users into cache (not paginated) – used for dropdowns like Assign Expert
+async function fetchAllUsersToCache() {
+  try {
+    const res = await fetch("/api/admin/users", { headers: adminHeaders() });
+    if (res.ok) {
+      const allUsers = await res.json();
+      allUsers.forEach(u => { _cache.users[u.id] = u; });
+      _cache.allUsersFetched = true;
+    }
+  } catch (e) {
+    console.warn("fetchAllUsersToCache error:", e);
+  }
+}
 
 async function fetchAdminUsers() {
   const tbody = document.getElementById("users-table-body");
@@ -3247,35 +3265,89 @@ function injectNotificationBell(navLinksContainer, beforeEl) {
       </svg>
       <span id="notification-badge" style="display:none;position:absolute;top:0;right:0;background:#ef4444;color:#fff;font-size:10px;font-weight:700;min-width:16px;height:16px;border-radius:8px;display:none;align-items:center;justify-content:center;padding:0 3px;">0</span>
     </button>
-    <div id="notification-dropdown" style="display:none;position:absolute;top:100%;right:0;margin-top:8px;width:320px;max-height:400px;overflow-y:auto;background:var(--bg-card,#fff);border:1px solid var(--border-color,#e5e7eb);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.15);z-index:1200;">
-      <div style="padding:12px 16px;border-bottom:1px solid var(--border-color,#e5e7eb);display:flex;justify-content:space-between;align-items:center;">
-        <strong style="font-size:0.9rem;">Notifications</strong>
-        <button id="notification-mark-all-btn" style="background:none;border:none;color:#2563eb;font-size:0.78rem;cursor:pointer;">Mark all as read</button>
-      </div>
-      <div id="notification-list" style="padding:8px;">
-        <p style="text-align:center;color:var(--text-muted);font-size:0.85rem;padding:1.5rem 0;">Loading...</p>
-      </div>
-    </div>
   `;
 
   navLinksContainer.insertBefore(bellLi, beforeEl);
 
+  // ── Dropdown appended to BODY with position:fixed ──────────────────────────
+  // Tách dropdown ra khỏi header để không bị ảnh hưởng bởi translateY khi navbar ẩn
+  let dropdown = document.getElementById("notification-dropdown");
+  if (dropdown) dropdown.remove();
+
+  dropdown = document.createElement("div");
+  dropdown.id = "notification-dropdown";
+  dropdown.dataset.open = "false";
+  dropdown.innerHTML = `
+    <div style="padding:12px 16px;border-bottom:1px solid var(--border-color,#e5e7eb);display:flex;justify-content:space-between;align-items:center;">
+      <strong style="font-size:0.9rem;">Notifications</strong>
+      <button id="notification-mark-all-btn" style="background:none;border:none;color:#2563eb;font-size:0.78rem;cursor:pointer;">Mark all as read</button>
+    </div>
+    <div id="notification-list" style="padding:8px;">
+      <p style="text-align:center;color:var(--text-muted);font-size:0.85rem;padding:1.5rem 0;">Loading...</p>
+    </div>
+  `;
+  Object.assign(dropdown.style, {
+    display: "none",
+    position: "fixed",
+    width: "320px",
+    maxHeight: "400px",
+    overflowY: "auto",
+    background: "var(--bg-card,#fff)",
+    border: "1px solid var(--border-color,#e5e7eb)",
+    borderRadius: "12px",
+    boxShadow: "0 10px 30px rgba(0,0,0,.15)",
+    zIndex: "99999"
+  });
+  document.body.appendChild(dropdown);
+
   const btn = bellLi.querySelector("#notification-bell-btn");
-  const dropdown = bellLi.querySelector("#notification-dropdown");
+
+  // Tính vị trí dropdown theo tọa độ màn hình của bell button
+  function positionDropdown() {
+    const rect = btn.getBoundingClientRect();
+    // Nếu button không còn trong viewport (navbar đã thu vào) thì ẩn dropdown
+    if (rect.bottom < 0 || rect.top < 0) {
+      dropdown.style.display = "none";
+      dropdown.dataset.open = "false";
+      return;
+    }
+    const dropW = 320;
+    let left = rect.right - dropW;
+    if (left < 8) left = 8;
+    dropdown.style.top = (rect.bottom + 8) + "px";
+    dropdown.style.left = left + "px";
+  }
+
+  // Reposition liên tục khi scroll để đồng bộ với navbar thu/mở
+  window.addEventListener("scroll", () => {
+    if (dropdown.dataset.open === "true") {
+      positionDropdown();
+    }
+  }, { passive: true });
 
   btn.addEventListener("click", (e) => {
     e.stopPropagation();
-    const isOpen = dropdown.style.display === "block";
-    document.querySelectorAll("#notification-dropdown").forEach(d => d.style.display = "none");
-    if (!isOpen) {
+    const isOpen = dropdown.dataset.open === "true";
+    if (isOpen) {
+      dropdown.style.display = "none";
+      dropdown.dataset.open = "false";
+    } else {
+      // Close avatar dropdown if open
+      document.querySelectorAll(".user-dropdown-menu").forEach(m => m.classList.remove("show"));
+      positionDropdown();
       dropdown.style.display = "block";
+      dropdown.dataset.open = "true";
       loadNotificationList();
     }
   });
-  document.addEventListener("click", () => { dropdown.style.display = "none"; });
+
+  document.addEventListener("click", () => {
+    dropdown.style.display = "none";
+    dropdown.dataset.open = "false";
+  });
   dropdown.addEventListener("click", (e) => e.stopPropagation());
 
-  bellLi.querySelector("#notification-mark-all-btn").addEventListener("click", async () => {
+  dropdown.querySelector("#notification-mark-all-btn").addEventListener("click", async () => {
     try {
       await fetch("/api/notifications/read-all", {
         method: "PATCH",
@@ -3671,9 +3743,8 @@ async function fetchAdminBookings() {
     if (Object.keys(_cache.services).length === 0) {
       await fetchAdminServicesTable();
     }
-    if (Object.keys(_cache.users).length === 0) {
-      await fetchAdminUsers();
-    }
+    // Always fetch ALL users to ensure the Assign Expert dropdown is complete
+    await fetchAllUsersToCache();
 
     _paginationState.booking.items = bookings;
     const totalPages = Math.ceil(bookings.length / PAGE_SIZE);
@@ -3705,7 +3776,7 @@ function renderBookingTablePage() {
     return;
   }
 
-  const memberUsers = Object.values(_cache.users).filter(u => u.role === "ROLE_MEMBER");
+  const memberUsers = Object.values(_cache.users).filter(u => u.role === "ROLE_MEMBER" || u.role === "Team_Member");
 
   pageBookings.forEach(b => {
     _cache.bookings[b.id] = b;
@@ -3781,7 +3852,6 @@ function renderBookingTablePage() {
           </button>
           ${extraActions}
           ${!isLocked ? `<button type="button" class="btn-delete" onclick="deleteBooking(${b.id})" style="padding:0.35rem 0.6rem;font-size:0.8rem;gap:4px;border-radius:6px;background-color:#ef4444;color:#fff;border:none;cursor:pointer;">
-            <svg viewBox="0 0 24 24" style="width:12px;height:12px;stroke:currentColor;fill:none;stroke-width:2;"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>
             <svg viewBox="0 0 24 24" style="width:12px;height:12px;stroke:currentColor;fill:none;stroke-width:2;"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>
           </button>` : `<span style="font-size:0.78rem;color:var(--text-muted);font-style:italic;">Done — locked</span>`}
         </div>
@@ -4073,12 +4143,12 @@ async function submitBookingUpdateEmail() {
       headers: adminHeaders(),
       body: JSON.stringify({ message })
     });
-    if (!response.ok) throw new Error("Failed to send email");
-    showToast("Update email sent to the client!", "success");
+    if (!response.ok) throw new Error("Không thể gửi email");
+    showToast("Đã gửi email cập nhật cho khách hàng!", "success");
     closeBookingEmailModal();
   } catch (err) {
     console.error(err);
-    showToast("Failed to send email: " + err.message, "error");
+    showToast("Gửi email thất bại: " + err.message, "error");
   }
 }
 
@@ -6738,8 +6808,11 @@ function initNavbarScrollEffects() {
     // Only trigger if we scrolled more than the threshold
     if (Math.abs(currentScrollY - lastScrollY) > scrollThreshold) {
       if (currentScrollY > lastScrollY && currentScrollY > 100) {
-        // Scrolling down -> hide navbar
-        header.classList.add("header-hidden");
+        // Scrolling down -> hide navbar, but only if no dropdown is open
+        const anyDropdownOpen = document.querySelector("#notification-dropdown[data-open='true']");
+        if (!anyDropdownOpen) {
+          header.classList.add("header-hidden");
+        }
       } else {
         // Scrolling up -> show navbar
         header.classList.remove("header-hidden");
@@ -7304,6 +7377,8 @@ const CHATBOT_SYSTEM_PROMPT =
   "You are Nova AI, the official intelligent assistant for NovaDigital Agency. " +
   "NovaDigital is a premier software development & digital agency specializing in Web Applications, Mobile Apps, UI/UX Design, Cloud DevOps, AI & Machine Learning Solutions, and IT Consultation. " +
   "You assist visitors with: " +
+  "STRICT RULE: If a question is not about NovaDigital or this website — including general knowledge, coding help, " +
+    "other companies, personal advice, math, current events, or any topic outside the list above — you MUST NOT answer it. " +
   "1. Services & Pricing: Web App Development (from $1,500), Mobile App Development (from $2,000), UI/UX Design (from $800), AI & Machine Learning Integration (from $2,500), Cloud DevOps Infrastructure (from $1,200). " +
   "2. Booking Consultation: Visitors can schedule a 1-on-1 consultation appointment with an expert on our Booking page (/booking.html). " +
   "3. Careers & Open Vacancies: NovaDigital is actively hiring Full-Stack Engineers (Spring Boot & React/Vue), Senior UI/UX Designers, AI Engineers, and Project Managers. Interested candidates can explore openings on our Careers page. " +
@@ -7603,13 +7678,13 @@ window.clearChatbotHistory = clearChatbotHistory;
 function openQuoteModal(bookingId) {
   const booking = _cache.bookings[bookingId];
   if (!booking) {
-    showToast("Booking data not found", "error");
+    showToast("Không tìm thấy dữ liệu đặt lịch", "error");
     return;
   }
-  const service = _cache.services[booking.serviceId] || { title: "Unknown Service" };
+  const service = _cache.services[booking.serviceId] || { title: "Dịch vụ" };
 
   document.getElementById("quoteBookingId").value = booking.id;
-  document.getElementById("quoteTitle").value = service.title + " Package";
+  document.getElementById("quoteTitle").value = "Gói " + service.title;
   document.getElementById("quoteSubtotal").value = Number(booking.totalPrice || booking.basePrice || 0).toFixed(2);
   document.getElementById("quoteItemName").value = service.title;
   document.getElementById("quoteDiscount").value = "0";
@@ -7641,7 +7716,7 @@ async function submitQuote() {
   const title = document.getElementById("quoteTitle").value;
   const bookingId = document.getElementById("quoteBookingId").value;
   if (!title) {
-    showToast("Please enter a quotation title", "error");
+    showToast("Vui lòng nhập tiêu đề báo giá", "error");
     return;
   }
 
@@ -7667,7 +7742,7 @@ async function submitQuote() {
     items: [
       {
         itemName: itemName,
-        description: "Main service package based on booking",
+        description: "Gói dịch vụ chính theo thông tin đặt lịch",
         quantity: 1,
         unitPrice: subtotal,
         subtotal: subtotal
@@ -7677,7 +7752,7 @@ async function submitQuote() {
 
   const btn = document.querySelector("#quote-modal-overlay .btn-save");
   const originalText = btn.innerText;
-  btn.innerText = "Processing...";
+  btn.innerText = "Đang xử lý...";
   btn.disabled = true;
 
   try {
@@ -7691,24 +7766,24 @@ async function submitQuote() {
       body: JSON.stringify(requestPayload)
     });
 
-    if (!createRes.ok) throw new Error("Failed to create quote");
+    if (!createRes.ok) throw new Error("Không thể tạo báo giá");
     const createdQuote = await createRes.json();
 
     // 2. Send email
-    btn.innerText = "Sending Email...";
+    btn.innerText = "Đang gửi Email...";
     const emailRes = await fetch(`/api/quotations/${createdQuote.id}/send-email`, {
       method: "POST",
       headers: adminHeaders()
     });
 
-    if (!emailRes.ok) throw new Error("Failed to send quote email");
+    if (!emailRes.ok) throw new Error("Không thể gửi email báo giá");
 
-    showToast("Quotation created and sent successfully to the client!", "success");
+    showToast("Đã tạo và gửi báo giá thành công tới khách hàng!", "success");
     closeQuoteModal();
     fetchAdminBookings();
   } catch (err) {
     console.error("Quote error:", err);
-    showToast(err.message || "An error occurred", "error");
+    showToast(err.message || "Đã xảy ra lỗi", "error");
   } finally {
     btn.innerText = originalText;
     btn.disabled = false;
@@ -7824,6 +7899,7 @@ async function openConvertQuoteModal(quoteId) {
     title: quote.title,
     category: serviceName,
     clientId: clientId,
+    totalBudget: totalAmt,
     depositAmount: depVal,
     imageUrl: "https://images.unsplash.com/photo-1460925895917-afdab827c52f?auto=format&fit=crop&w=800&h=400",
     description: quote.notes || ("Project converted automatically from quotation " + quote.quoteCode),

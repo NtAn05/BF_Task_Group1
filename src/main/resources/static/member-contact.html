@@ -536,10 +536,11 @@
         <div id="panelCreateFormWrapper" style="display: none;">
           <div class="panel-create-form">
             <h3>➕ Create New Milestone</h3>
-            <form id="pm-milestone-form" onsubmit="submitCreateMilestone(event)">
+            <form id="pm-milestone-form" novalidate onsubmit="submitCreateMilestone(event)">
               <div class="form-field">
                 <label>Milestone Name *</label>
-                <input type="text" id="pm-m-name" required placeholder="E.g., Figma UX Designs">
+                <input type="text" id="pm-m-name" placeholder="E.g., Figma UX Designs">
+                <span id="pm-m-name-err" style="color:#ef4444; font-size:0.75rem; display:none; margin-top:2px; font-weight:600;">Milestone name is required.</span>
               </div>
               <div class="form-field">
                 <label>Description</label>
@@ -557,17 +558,18 @@
                 </div>
                 <div class="form-field">
                   <label>Due Date *</label>
-                  <input type="date" id="pm-m-dueDate" lang="en-US" required>
-                  <span id="pm-m-dueDate-err" style="color:#ef4444; font-size:0.75rem; display:none; margin-top:2px;">Due date is required.</span>
+                  <input type="date" id="pm-m-dueDate" lang="en-US">
+                  <span id="pm-m-dueDate-err" style="color:#ef4444; font-size:0.75rem; display:none; margin-top:2px; font-weight:600;">Due date is required.</span>
                 </div>
               </div>
               <div class="form-field">
                 <label for="pm-m-price">Phase Price ($USD) *</label>
-                <input type="number" id="pm-m-price" min="0" step="50" value="1500" placeholder="1500" required>
+                <input type="number" id="pm-m-price" step="any" value="0" placeholder="0">
+                <span id="pm-m-price-err" style="color:#ef4444; font-size:0.8rem; font-weight:600; display:none; margin-top:4px; line-height:1.4;"></span>
               </div>
               <div class="form-field">
                 <label for="pm-m-progress">Initial Progress (0 – 100%)</label>
-                <input type="number" id="pm-m-progress" min="0" max="100" value="0">
+                <input type="number" id="pm-m-progress" step="1" value="0">
               </div>
               <button type="submit" class="btn-sync" style="width:100%;margin-top:4px;">Create Milestone</button>
             </form>
@@ -1021,8 +1023,8 @@
           <div class="project-card-footer">
             <span class="category">${escHtml(p.category)}</span>
             ${isPm
-              ? `<button class="btn-manage btn-manage-pm" onclick="openPanel(${p.id}, true, '${escHtml(p.title)}')">Manage Milestones</button>`
-              : `<button class="btn-manage btn-manage-staff" onclick="openPanel(${p.id}, false, '${escHtml(p.title)}')">View Progress</button>`
+              ? `<button class="btn-manage btn-manage-pm" onclick="openPanel(${p.id}, true, '${escHtml(p.title)}', ${p.totalBudget || 0})">Manage Milestones</button>`
+              : `<button class="btn-manage btn-manage-staff" onclick="openPanel(${p.id}, false, '${escHtml(p.title)}', ${p.totalBudget || 0})">View Progress</button>`
             }
           </div>
         </div>
@@ -1032,10 +1034,14 @@
     // ─────────────────────────────────────────────────────────────────────────
     //  Milestone Panel
     // ─────────────────────────────────────────────────────────────────────────
-    async function openPanel(projectId, isPm, title) {
+    let currentProjectTotalBudget = 0;
+    let currentProjectAllocatedBudget = 0;
+
+    async function openPanel(projectId, isPm, title, totalBudget) {
       currentProjectId    = projectId;
       currentProjectIsPm  = isPm;
       currentProjectTitle = title;
+      currentProjectTotalBudget = (totalBudget != null && totalBudget > 0) ? Number(totalBudget) : 0;
       document.getElementById('panelTitle').textContent = `${title} — Milestones`;
 
       const bodyEl = document.getElementById('panelBody');
@@ -1043,17 +1049,31 @@
       const form   = document.getElementById('pm-milestone-form');
       if (form) form.reset();
 
+      const nameInput = document.getElementById('pm-m-name');
+      const nameErr   = document.getElementById('pm-m-name-err');
       const dueDateInput = document.getElementById('pm-m-dueDate');
       const dueDateErr   = document.getElementById('pm-m-dueDate-err');
+      const priceInput = document.getElementById('pm-m-price');
+      const priceErr   = document.getElementById('pm-m-price-err');
+
+      if (nameInput) {
+        nameInput.style.borderColor = '';
+        nameInput.oninput = () => { nameInput.style.borderColor = ''; if (nameErr) nameErr.style.display = 'none'; };
+      }
+      if (nameErr) nameErr.style.display = 'none';
+
       if (dueDateInput) {
         dueDateInput.style.borderColor = '';
         dueDateInput.setAttribute('min', new Date().toISOString().split('T')[0]);
-        dueDateInput.oninput = () => {
-          dueDateInput.style.borderColor = '';
-          if (dueDateErr) dueDateErr.style.display = 'none';
-        };
+        dueDateInput.oninput = () => { dueDateInput.style.borderColor = ''; if (dueDateErr) dueDateErr.style.display = 'none'; };
       }
       if (dueDateErr) dueDateErr.style.display = 'none';
+
+      if (priceInput) {
+        priceInput.style.borderColor = '';
+        priceInput.oninput = () => { priceInput.style.borderColor = ''; if (priceErr) priceErr.style.display = 'none'; };
+      }
+      if (priceErr) priceErr.style.display = 'none';
 
       if (isPm) {
         bodyEl.style.gridTemplateColumns = '1.3fr 1fr';
@@ -1083,12 +1103,27 @@
       const milestones = await res.json();
       const listEl = document.getElementById('panelMilestonesList');
 
-      const totalBudget = milestones.reduce((sum, m) => sum + (m.price || 0), 0);
+      if (!currentProjectTotalBudget) {
+        try {
+          const pRes = await fetch(`/api/projects/${projectId}`);
+          if (pRes.ok) {
+            const pData = await pRes.json();
+            currentProjectTotalBudget = pData.totalBudget || 0;
+          }
+        } catch (e) {}
+      }
+
+      const totalBudget = currentProjectTotalBudget || 0;
+      const allocatedBudget = milestones.reduce((sum, m) => sum + (m.price || 0), 0);
+      currentProjectAllocatedBudget = allocatedBudget;
+      const remainingBudget = Math.max(0, totalBudget - allocatedBudget);
       const paidBudget = milestones.filter(m => m.paid).reduce((sum, m) => sum + (m.price || 0), 0);
 
       const budgetBadge = `<div style="margin-top:6px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:12px;font-weight:700;">
-        <span style="background:rgba(37,99,235,0.08);color:#1d4ed8;padding:4px 12px;border-radius:14px;border:1px solid rgba(37,99,235,0.25);">Total Budget: $${totalBudget.toLocaleString('en-US', {minimumFractionDigits: 2})}</span>
-        <span style="background:rgba(16,185,129,0.08);color:#047857;padding:4px 12px;border-radius:14px;border:1px solid rgba(16,185,129,0.25);">Paid: $${paidBudget.toLocaleString('en-US', {minimumFractionDigits: 2})}</span>
+        <span style="background:rgba(37,99,235,0.08);color:#1d4ed8;padding:4px 12px;border-radius:14px;border:1px solid rgba(37,99,235,0.25);" title="Giá dự án cố định từ báo giá email">Total Budget: $${totalBudget.toLocaleString('en-US', {minimumFractionDigits: 2})}</span>
+        <span style="background:rgba(245,158,11,0.08);color:#d97706;padding:4px 12px;border-radius:14px;border:1px solid rgba(245,158,11,0.25);" title="Tổng tiền các milestone đã tạo">Allocated: $${allocatedBudget.toLocaleString('en-US', {minimumFractionDigits: 2})}</span>
+        <span style="background:rgba(99,102,241,0.08);color:#4f46e5;padding:4px 12px;border-radius:14px;border:1px solid rgba(99,102,241,0.25);" title="Ngân sách còn lại chưa phân bổ">Remaining: $${remainingBudget.toLocaleString('en-US', {minimumFractionDigits: 2})}</span>
+        <span style="background:rgba(16,185,129,0.08);color:#047857;padding:4px 12px;border-radius:14px;border:1px solid rgba(16,185,129,0.25);" title="Số tiền đã thanh toán">Paid: $${paidBudget.toLocaleString('en-US', {minimumFractionDigits: 2})}</span>
       </div>`;
 
       const titleEl = document.getElementById('panelTitle');
@@ -1120,7 +1155,7 @@
         `<option value="${s}" ${m.status === s ? 'selected' : ''}>${s}</option>`
       ).join('');
       const isDelayed = m.status === 'DELAYED';
-      const mPrice = m.price != null ? m.price : 1500;
+      const mPrice = m.price != null ? m.price : 0;
       const priceText = `$${mPrice.toLocaleString('en-US', {minimumFractionDigits: 2})}`;
 
       const priceBadgeStyle = m.paid
@@ -1177,47 +1212,88 @@
       event.preventDefault();
       if (!currentProjectId) return;
 
+      const nameInput = document.getElementById('pm-m-name');
+      const nameErr   = document.getElementById('pm-m-name-err');
+      const nameVal   = nameInput ? nameInput.value.trim() : '';
+
       const dueDateInput = document.getElementById('pm-m-dueDate');
       const dueDateErr   = document.getElementById('pm-m-dueDate-err');
       const dueDateVal   = dueDateInput ? dueDateInput.value : '';
+
+      const priceInput = document.getElementById('pm-m-price');
+      const priceErr   = document.getElementById('pm-m-price-err');
+      const priceVal   = isNaN(parseFloat(priceInput ? priceInput.value : '0')) ? 0 : parseFloat(priceInput.value);
+
+      // Hide previous errors
+      if (nameErr) nameErr.style.display = 'none';
+      if (nameInput) nameInput.style.borderColor = '';
+      if (dueDateErr) dueDateErr.style.display = 'none';
+      if (dueDateInput) dueDateInput.style.borderColor = '';
+      if (priceErr) priceErr.style.display = 'none';
+      if (priceInput) priceInput.style.borderColor = '';
+
+      let hasError = false;
+
+      if (!nameVal) {
+        if (nameErr) {
+          nameErr.textContent = 'Milestone name is required.';
+          nameErr.style.display = 'block';
+        }
+        if (nameInput) { nameInput.style.borderColor = '#ef4444'; nameInput.focus(); }
+        hasError = true;
+      }
 
       if (!dueDateVal) {
         if (dueDateErr) {
           dueDateErr.textContent = 'Due date is required.';
           dueDateErr.style.display = 'block';
         }
-        if (dueDateInput) {
-          dueDateInput.style.borderColor = '#ef4444';
-          dueDateInput.focus();
+        if (dueDateInput) { dueDateInput.style.borderColor = '#ef4444'; if (!hasError) dueDateInput.focus(); }
+        hasError = true;
+      } else {
+        const selectedDate = new Date(dueDateVal + 'T00:00:00');
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+        if (selectedDate < today) {
+          if (dueDateErr) {
+            dueDateErr.textContent = 'Due date cannot be in the past.';
+            dueDateErr.style.display = 'block';
+          }
+          if (dueDateInput) { dueDateInput.style.borderColor = '#ef4444'; if (!hasError) dueDateInput.focus(); }
+          hasError = true;
         }
-        showPmToast('Required Field', 'Please select a due date for the milestone.', 'error');
-        return;
       }
 
-      const selectedDate = new Date(dueDateVal + 'T00:00:00');
-      const today = new Date();
-      today.setHours(0, 0, 0, 0);
-      if (selectedDate < today) {
-        if (dueDateErr) {
-          dueDateErr.textContent = 'Due date cannot be in the past.';
-          dueDateErr.style.display = 'block';
+      if (priceVal < 0) {
+        if (priceErr) {
+          priceErr.textContent = 'Milestone price cannot be negative.';
+          priceErr.style.display = 'block';
         }
-        if (dueDateInput) {
-          dueDateInput.style.borderColor = '#ef4444';
-          dueDateInput.focus();
+        if (priceInput) { priceInput.style.borderColor = '#ef4444'; if (!hasError) priceInput.focus(); }
+        hasError = true;
+      } else {
+        const totalBudget = currentProjectTotalBudget || 0;
+        const remaining = totalBudget - currentProjectAllocatedBudget;
+        if (priceVal > (remaining + 0.01)) {
+          const availStr = remaining > 0 ? `$${remaining.toFixed(2)}` : '$0.00';
+          const errMsg = `Cannot exceed total budget! Milestone price ($${priceVal.toFixed(2)}) exceeds the remaining available budget (${availStr}) of the Total Budget ($${totalBudget.toFixed(2)}).`;
+          if (priceErr) {
+            priceErr.textContent = errMsg;
+            priceErr.style.display = 'block';
+          }
+          if (priceInput) { priceInput.style.borderColor = '#ef4444'; if (!hasError) priceInput.focus(); }
+          hasError = true;
         }
-        showPmToast('Invalid Date', 'Due date cannot be in the past.', 'error');
-        return;
       }
-      if (dueDateErr) dueDateErr.style.display = 'none';
-      if (dueDateInput) dueDateInput.style.borderColor = '';
+
+      if (hasError) return;
 
       const payload = {
-        name: document.getElementById('pm-m-name').value.trim(),
+        name: nameVal,
         description: document.getElementById('pm-m-desc').value.trim(),
         status: document.getElementById('pm-m-status').value,
         dueDate: dueDateVal || null,
-        price: parseFloat(document.getElementById('pm-m-price').value) || 1500,
+        price: priceVal,
         progressPercentage: parseInt(document.getElementById('pm-m-progress').value) || 0
       };
       try {
@@ -1226,11 +1302,25 @@
           headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${pmToken}` },
           body: JSON.stringify(payload)
         });
-        if (!res.ok) { const e = await res.json(); showPmToast('Error', e.message || 'Failed.', 'error'); return; }
+        if (!res.ok) {
+          const e = await res.json();
+          const serverMsg = e.message || 'Failed to create milestone.';
+          if (priceErr) {
+            priceErr.textContent = serverMsg;
+            priceErr.style.display = 'block';
+          }
+          if (priceInput) priceInput.style.borderColor = '#ef4444';
+          return;
+        }
         showPmToast('Created', 'Milestone created successfully!', 'success');
         document.getElementById('pm-milestone-form').reset();
         await loadMilestones(currentProjectId, true);
-      } catch { showPmToast('Error', 'Network error.', 'error'); }
+      } catch {
+        if (priceErr) {
+          priceErr.textContent = 'Network error. Please try again.';
+          priceErr.style.display = 'block';
+        }
+      }
     }
 
     async function syncMilestone(projectId, milestoneId) {
